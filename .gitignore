@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+build/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.env*
+!.env.example
+data/todos.json
+data/.todos.*.tmp
