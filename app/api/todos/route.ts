@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { listTodos, updateTodos } from "@/lib/todos";
+import { validateNewTodo } from "@/lib/todo-validation";
 import type { Todo } from "@/types/todo";
 
 export const runtime = "nodejs";
@@ -18,26 +19,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 });
   }
 
-  if (
-    typeof body !== "object" ||
-    body === null ||
-    !("title" in body) ||
-    typeof body.title !== "string"
-  ) {
-    return NextResponse.json({ error: "A todo title is required." }, { status: 400 });
-  }
-
-  const title = body.title.trim();
-  if (!title || title.length > 200) {
-    return NextResponse.json(
-      { error: "Todo titles must be between 1 and 200 characters." },
-      { status: 400 },
-    );
+  const validation = validateNewTodo(body);
+  if (!validation.ok) {
+    return NextResponse.json({ error: validation.error }, { status: 400 });
   }
 
   const todo: Todo = {
     id: crypto.randomUUID(),
-    title,
+    title: validation.value.title,
     completed: false,
     createdAt: new Date().toISOString(),
   };
