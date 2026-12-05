@@ -54,4 +54,10 @@ Open [http://localhost:3000](http://localhost:3000).
 - Todo API at `/api/todos` and `/api/todos/[id]`
 - Todos saved locally in `data/todos.json`
 
+## CI checks
+
+The GitHub Actions workflow runs on pull requests targeting `main` and on pushes to `main`. It reports three checks: **Code quality** (ESLint and TypeScript), **Unit tests** (Vitest), and **Production build** (Next.js build). Configure these check names as required status checks in the `main` branch protection rules if merges must wait for them.
+
+Run the same checks locally with `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`.
+
 The local JSON store is intended for development and single-instance use. For a multi-instance deployment, replace it with a shared database.
