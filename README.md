@@ -60,6 +60,13 @@ The GitHub Actions workflow runs on pull requests targeting `main` and on pushes
 
 Run the same checks locally with `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`.
 
-A separate **SonarQube** workflow runs on pushes to `main` and on pull requests targeting it. It uploads the source code and coverage (`npm run test:coverage`) to SonarQube Cloud, and fails when the quality gate fails. It authenticates with GitHub OIDC (secretless analysis), so it needs no `SONAR_TOKEN` secret. The repository must be imported as a SonarQube Cloud project, with secretless analysis enabled for the organization and Automatic Analysis turned off. Pull requests from forks are skipped.
+A separate **SonarQube** workflow runs on pushes to `main` and on pull requests targeting it. It uploads the source code and coverage (`npm run test:coverage`) to SonarQube Cloud, and fails when the quality gate fails. It authenticates with the `SONAR_TOKEN` repository secret. The repository must be imported as a SonarQube Cloud project with Automatic Analysis turned off, and `sonar-project.properties` must name its organization and project key. Pull requests from forks are skipped.
+
+To add the secret from a terminal, create a fine-grained GitHub token limited to the repository with **Secrets: Read and write**, then run the following. It prompts for both tokens without displaying them, and leaves an existing secret unchanged unless you add `--replace` (used when rotating the token).
+
+```powershell
+npm.cmd install --no-save libsodium-wrappers
+node scripts\set-sonar-secret.mjs rajeshGit13/awsproject
+```
 
 The local JSON store is intended for development and single-instance use. For a multi-instance deployment, replace it with a shared database.
