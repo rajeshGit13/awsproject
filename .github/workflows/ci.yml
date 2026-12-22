@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
 
@@ -8,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  code-quality:
-    name: Code quality
+  code-linting: 
+    name: Code linting
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,8 +35,8 @@ jobs:
       - run: npm ci
       - run: npm test
 
-  production-build:
-    name: Production build
+  check-build:
+    name: Check build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,3 +46,85 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+
+  sonarqube:
+    name: SonarQube analysis
+    # Pull requests from forks cannot read repository secrets, so they are skipped.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: sonarqube-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run test:coverage
+      - name: Scan and wait for the quality gate
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+  terraform-checks:
+    name: Terraform Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: 1.10.5
+      - name: Check formatting
+        run: terraform fmt -check -recursive infra/terraform
+      - name: Initialize and validate configurations
+        run: |
+          for directory in \
+            infra/terraform/bootstrap/state-bucket \
+            infra/terraform/environments/shared \
+            infra/terraform/environments/staging \
+            infra/terraform/environments/production
+          do
+            terraform -chdir="$directory" init -backend=false -input=false
+            terraform -chdir="$directory" validate
+          done
+
+  terraform-plan:
+    name: Terraform plan (${{ matrix.directory }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        directory:
+          - infra/terraform/bootstrap/state-bucket
+          - infra/terraform/environments/shared
+    env:
+      AWS_ACCESS_KEY_ID: testing
+      AWS_SECRET_ACCESS_KEY: testing
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: 1.10.5
+      - name: Configure AWS provider for offline plan
+        run: |
+          if [ "${{ matrix.directory }}" = "infra/terraform/environments/shared" ]; then
+            mv "${{ matrix.directory }}/backend.tf" "$RUNNER_TEMP/shared-backend.tf"
+          fi
+          cat > "${{ matrix.directory }}/ci_override.tf" <<'EOF'
+          provider "aws" {
+            skip_credentials_validation = true
+            skip_requesting_account_id   = true
+            skip_metadata_api_check      = true
+          }
+          EOF
+      - name: Initialize without remote state
+        run: terraform -chdir="${{ matrix.directory }}" init -backend=false -input=false
+      - name: Create offline plan
+        run: terraform -chdir="${{ matrix.directory }}" plan -refresh=false -lock=false -input=false -out=tfplan

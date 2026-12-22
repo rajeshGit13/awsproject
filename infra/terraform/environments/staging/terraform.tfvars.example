@@ -1,0 +1,7 @@
+aws_region       = "ap-south-1"
+name             = "daymark-staging"
+vpc_id           = "vpc-0358d0bdea469cac3"
+instance_type    = "t3.micro"
+key_pair_name    = "Serverpem"
+ssh_allowed_cidr = null
+app_bucket_name  = "replace-with-globally-unique-staging-bucket"

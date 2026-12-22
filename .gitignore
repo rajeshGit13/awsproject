@@ -11,3 +11,9 @@ pnpm-debug.log*
 !.env.example
 data/todos.json
 data/.todos.*.tmp
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log

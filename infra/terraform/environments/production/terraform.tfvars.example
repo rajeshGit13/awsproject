@@ -1,0 +1,6 @@
+aws_region       = "ap-south-1"
+name             = "daymark-production"
+vpc_id           = "vpc-0358d0bdea469cac3"
+instance_type    = "t3.small"
+key_pair_name    = "Serverpem"
+ssh_allowed_cidr = null
