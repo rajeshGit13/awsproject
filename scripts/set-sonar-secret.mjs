@@ -67,8 +67,8 @@ async function main() {
     "Saving the secret",
   );
 
-  const saved = await expectOk(await secrets("GET", "SONAR_TOKEN"), "Verifying the secret").json();
-  console.log(`${saved.name} saved in ${repo} (updated ${saved.updated_at}).`);
+  expectOk(await secrets("GET", "SONAR_TOKEN"), "Verifying the secret");
+  console.log("SONAR_TOKEN saved and verified.");
 }
 
 main().catch((error) => {
