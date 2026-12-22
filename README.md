@@ -60,4 +60,6 @@ The GitHub Actions workflow runs on pull requests targeting `main` and on pushes
 
 Run the same checks locally with `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`.
 
+A separate **SonarQube** workflow runs on pushes to `main` and on pull requests targeting it. It uploads the source code and coverage (`npm run test:coverage`) to SonarQube Cloud, and fails when the quality gate fails. It authenticates with GitHub OIDC (secretless analysis), so it needs no `SONAR_TOKEN` secret. The repository must be imported as a SonarQube Cloud project, with secretless analysis enabled for the organization and Automatic Analysis turned off. Pull requests from forks are skipped.
+
 The local JSON store is intended for development and single-instance use. For a multi-instance deployment, replace it with a shared database.
