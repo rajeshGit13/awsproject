@@ -56,11 +56,11 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## CI checks
 
-The GitHub Actions workflow runs on pull requests targeting `main` and on pushes to `main`. It reports three checks: **Code quality** (ESLint and TypeScript), **Unit tests** (Vitest), and **Production build** (Next.js build). Configure these check names as required status checks in the `main` branch protection rules if merges must wait for them.
+The GitHub Actions workflow runs on pull requests targeting `main` and on pushes to `main`. It checks **Code linting** (ESLint and TypeScript), **Unit tests** (Vitest), **Check build** (Next.js build), **SonarQube analysis**, and Terraform formatting/validation. It also creates offline Terraform plans for the bootstrap and shared roots; production and staging validation is offline, while their AWS-backed plans require access for the AMI lookup and remote state. The offline plans use empty state and are only configuration checks: they do not represent actual AWS changes and must not be applied. Configure these check names as required status checks in the `main` branch protection rules if merges must wait for them.
 
 Run the same checks locally with `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`.
 
-A separate **SonarQube** workflow runs on pushes to `main` and on pull requests targeting it. It uploads the source code and coverage (`npm run test:coverage`) to SonarQube Cloud, and fails when the quality gate fails. It authenticates with the `SONAR_TOKEN` repository secret. The repository must be imported as a SonarQube Cloud project with Automatic Analysis turned off, and `sonar-project.properties` must name its organization and project key. Pull requests from forks are skipped.
+The **SonarQube analysis** job uploads the source code and coverage (`npm run test:coverage`) to SonarQube Cloud, and fails when the quality gate fails. It authenticates with the `SONAR_TOKEN` repository secret. The repository must be imported as a SonarQube Cloud project with Automatic Analysis turned off, and `sonar-project.properties` must name its organization and project key. Pull requests from forks are skipped.
 
 To add the secret from a terminal, create a fine-grained GitHub token limited to the repository with **Secrets: Read and write**, then run the following. It prompts for both tokens without displaying them, and leaves an existing secret unchanged unless you add `--replace` (used when rotating the token).
 
@@ -70,3 +70,43 @@ node scripts\set-sonar-secret.mjs rajeshGit13/awsproject
 ```
 
 The local JSON store is intended for development and single-instance use. For a multi-instance deployment, replace it with a shared database.
+
+## AWS environments with Terraform
+
+The reusable VPC resources are in `infra/terraform/modules/vpc`, and the EC2 resources are in `infra/terraform/modules/ec2-instance`; the private S3 storage module is in `infra/terraform/modules/s3-bucket`. Staging and production have separate roots under `infra/terraform/environments`. The previous root-level dev configuration has been removed; create `infra/terraform/environments/dev` when rebuilding dev. Staging and production keep separate state keys in S3 bucket `terraformstaterajesh-591312852252-ap-south-1-an`, with S3-native state locking. Each environment creates its own VPC, public subnet, internet gateway, route table, and default security group. The EC2 module explicitly depends on the VPC module, and its subnet and security group are outputs from that same VPC. Each environment creates five EC2 instances using the `application_names` list and `count`; each instance uses Amazon Linux 2023, an existing key pair, an encrypted root volume, and IMDSv2. SSH ingress is disabled by default.
+
+Staging also provisions a versioned S3 bucket with public access blocked, server-side encryption, and a policy requiring TLS. Set `app_bucket_name` in the staging tfvars to a globally unique name before planning. Bucket versioning can increase storage costs. The sample environment files use key pair `Serverpem` and region `ap-south-1`; replace these with values for your AWS account. The production sample uses `t3.small`, which can incur AWS charges. Do not apply until you have reviewed the plan and the account, region, network, and cost settings.
+
+The existing shared bucket `inapptestaws` is managed separately from staging and production in `infra/terraform/environments/shared`, with state key `shared/terraform.tfstate`. Its Terraform configuration imports only the bucket resource; existing objects and bucket access, ownership, versioning, and encryption settings are left unchanged. Do not declare the same bucket as a managed resource in another environment.
+
+The state bucket is provisioned separately because an S3 backend bucket must exist before Terraform can initialize that backend. Bootstrap it once with local state:
+
+```powershell
+cd infra\terraform\bootstrap\state-bucket
+terraform init
+terraform validate
+terraform plan
+terraform apply
+```
+
+Then initialize the target environment. If it already has local state to move, use `terraform init -migrate-state` instead of `terraform init`:
+
+```powershell
+# Staging
+cd infra\terraform\environments\staging
+Copy-Item terraform.tfvars.example terraform.tfvars
+terraform init
+terraform validate
+terraform plan
+
+# Production
+cd infra\terraform\environments\production
+Copy-Item terraform.tfvars.example terraform.tfvars
+terraform init
+terraform validate
+terraform plan
+```
+
+The S3 backend requires Terraform 1.10 or later. Run `terraform apply` only after reviewing the plan. To remove an environment, run `terraform destroy` from that environment's root. Keep `terraform.tfvars`, Terraform state, and private key files out of version control. The state bucket is shared by staging and production but uses distinct keys; do not destroy it while either environment uses it.
+
+This is an infrastructure starting point, not an application deployment: it does not install the Next.js app, provide HTTPS/load balancing or high availability, or replace the app's local JSON store with shared durable storage. The current JSON store is for development and single-instance use, so this setup alone is not sufficient for a production application.
