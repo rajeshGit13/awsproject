@@ -56,7 +56,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## CI checks
 
-The GitHub Actions workflow runs on pull requests targeting `main` and on pushes to `main`. It checks **Code linting** (ESLint and TypeScript), **Unit tests** (Vitest), **Check build** (Next.js build), **SonarQube analysis**, and Terraform formatting/validation. It also creates offline Terraform plans for the bootstrap and shared roots; production and staging validation is offline, while their AWS-backed plans require access for the AMI lookup and remote state. The offline plans use empty state and are only configuration checks: they do not represent actual AWS changes and must not be applied. Configure these check names as required status checks in the `main` branch protection rules if merges must wait for them.
+The GitHub Actions workflow runs on pull requests targeting `main` and on pushes to `main`. It checks **Code linting** (ESLint and TypeScript), **Unit tests** (Vitest), **Check build** (Next.js build), **SonarQube analysis**, and Terraform formatting/validation. It also creates an offline Terraform plan for the bootstrap root; production and staging validation is offline, while their AWS-backed plans require access for the AMI lookup and remote state. The offline plan uses empty state and is only a configuration check: it does not represent actual AWS changes and must not be applied. Configure these check names as required status checks in the `main` branch protection rules if merges must wait for them.
 
 Run the same checks locally with `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`.
 
@@ -77,7 +77,7 @@ The reusable VPC resources are in `infra/terraform/modules/vpc`, and the EC2 res
 
 Staging also provisions a versioned S3 bucket with public access blocked, server-side encryption, and a policy requiring TLS. Set `app_bucket_name` in the staging tfvars to a globally unique name before planning. Bucket versioning can increase storage costs. The sample environment files use key pair `Serverpem` and region `ap-south-1`; replace these with values for your AWS account. The production sample uses `t3.small`, which can incur AWS charges. Do not apply until you have reviewed the plan and the account, region, network, and cost settings.
 
-The existing shared bucket `inapptestaws` is managed separately from staging and production in `infra/terraform/environments/shared`, with state key `shared/terraform.tfstate`. Its Terraform configuration imports only the bucket resource; existing objects and bucket access, ownership, versioning, and encryption settings are left unchanged. Do not declare the same bucket as a managed resource in another environment.
+The existing bucket `inapptestaws` is managed by staging. An `import` block brings only the bucket resource into staging state on the next apply; existing objects and bucket access, ownership, versioning, and encryption settings are left unchanged. Do not declare the same bucket as a managed resource in production. The bucket has `prevent_destroy`, so `terraform destroy` in staging fails while it is declared. To tear down staging but keep the bucket, first delete its `import`, `resource`, and output blocks, then run `terraform state rm aws_s3_bucket.inapptestaws`.
 
 The state bucket is provisioned separately because an S3 backend bucket must exist before Terraform can initialize that backend. Bootstrap it once with local state:
 

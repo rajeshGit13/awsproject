@@ -19,3 +19,13 @@ output "app_bucket_arn" {
   description = "ARN of the staging application storage bucket."
   value       = module.app_storage.bucket_arn
 }
+
+output "inapptestaws_bucket_name" {
+  description = "Name of the imported inapptestaws bucket."
+  value       = aws_s3_bucket.inapptestaws.id
+}
+
+output "inapptestaws_bucket_arn" {
+  description = "ARN of the imported inapptestaws bucket."
+  value       = aws_s3_bucket.inapptestaws.arn
+}

@@ -32,6 +32,21 @@ module "app_storage" {
   }
 }
 
+# This bucket already exists, so it is imported rather than created.
+import {
+  to = aws_s3_bucket.inapptestaws
+  id = "inapptestaws"
+}
+
+resource "aws_s3_bucket" "inapptestaws" {
+  bucket        = "inapptestaws"
+  force_destroy = false
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 moved {
   from = module.ec2_instance
   to   = module.ec2_instance[0]

@@ -86,7 +86,6 @@ jobs:
         run: |
           for directory in \
             infra/terraform/bootstrap/state-bucket \
-            infra/terraform/environments/shared \
             infra/terraform/environments/staging \
             infra/terraform/environments/production
           do
@@ -102,7 +101,6 @@ jobs:
       matrix:
         directory:
           - infra/terraform/bootstrap/state-bucket
-          - infra/terraform/environments/shared
     env:
       AWS_ACCESS_KEY_ID: testing
       AWS_SECRET_ACCESS_KEY: testing
@@ -114,9 +112,6 @@ jobs:
           terraform_version: 1.10.5
       - name: Configure AWS provider for offline plan
         run: |
-          if [ "${{ matrix.directory }}" = "infra/terraform/environments/shared" ]; then
-            mv "${{ matrix.directory }}/backend.tf" "$RUNNER_TEMP/shared-backend.tf"
-          fi
           cat > "${{ matrix.directory }}/ci_override.tf" <<'EOF'
           provider "aws" {
             skip_credentials_validation = true
