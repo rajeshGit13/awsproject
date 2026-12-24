@@ -1,8 +1,6 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
 
@@ -46,6 +44,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+
+  docker-build:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t todo-app:ci .
+      - name: Smoke test the container
+        run: |
+          docker run -d --name todo-app -p 3000:3000 todo-app:ci
+          trap 'docker logs todo-app' EXIT
+          curl --fail --retry 10 --retry-delay 2 --retry-all-errors http://localhost:3000/
+          curl --fail -H 'Content-Type: application/json' -d '{"title":"smoke test"}' http://localhost:3000/api/todos
 
   sonarqube:
     name: SonarQube analysis
