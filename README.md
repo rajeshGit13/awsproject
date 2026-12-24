@@ -54,9 +54,32 @@ Open [http://localhost:3000](http://localhost:3000).
 - Todo API at `/api/todos` and `/api/todos/[id]`
 - Todos saved locally in `data/todos.json`
 
+## Docker
+
+Build and run the image from the repository root:
+
+```bash
+docker build -t todo-app .
+docker run -d --name todo-app -p 3000:3000 -v todo-data:/app/data todo-app
+```
+
+The `todo-data` volume keeps todos when the container is replaced. Run only one container against it.
+
+The **Docker publish** workflow runs on every push to `main`, including merged pull requests. It pushes the image to GitHub Container Registry as `ghcr.io/rajeshgit13/awsproject`, tagged `latest` and `sha-<full commit SHA>` (use the SHA tag to roll back). It authenticates with the built-in `GITHUB_TOKEN`, so no secret is needed. CI does not run again on `main`, so make its checks required before pull requests can merge.
+
+A new package is private by default. To pull it on a server, create a classic GitHub personal access token with `read:packages`, then:
+
+```bash
+docker login ghcr.io -u <github-username>   # paste the token at the password prompt
+docker pull ghcr.io/rajeshgit13/awsproject:latest
+docker run -d --name todo-app --restart unless-stopped -p 3000:3000 -v todo-data:/app/data ghcr.io/rajeshgit13/awsproject:latest
+```
+
+To update, pull again, run `docker rm -f todo-app`, and repeat the `docker run` command.
+
 ## CI checks
 
-The GitHub Actions workflow runs on pull requests targeting `main` and on pushes to `main`. It checks **Code linting** (ESLint and TypeScript), **Unit tests** (Vitest), **Check build** (Next.js build), **SonarQube analysis**, and Terraform formatting/validation. It also creates an offline Terraform plan for the bootstrap root; production and staging validation is offline, while their AWS-backed plans require access for the AMI lookup and remote state. The offline plan uses empty state and is only a configuration check: it does not represent actual AWS changes and must not be applied. Configure these check names as required status checks in the `main` branch protection rules if merges must wait for them.
+The GitHub Actions workflow runs on pull requests targeting `main`, so SonarQube Cloud analyzes pull requests only and its `main` branch results are not updated. It checks **Code linting** (ESLint and TypeScript), **Unit tests** (Vitest), **Check build** (Next.js build), **Docker build** (builds the image and smoke-tests a container), **SonarQube analysis**,  and Terraform formatting/validation. It also creates an offline Terraform plan for the bootstrap root; production and staging validation is offline, while their AWS-backed plans require access for the AMI lookup and remote state. The offline plan uses empty state and is only a configuration check: it does not represent actual AWS changes and must not be applied. Configure these check names as required status checks in the `main` branch protection rules if merges must wait for them.
 
 Run the same checks locally with `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`.
 
