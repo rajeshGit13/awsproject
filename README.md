@@ -67,7 +67,7 @@ The `todo-data` volume keeps todos when the container is replaced. Run only one 
 
 The **Docker publish** workflow runs on every push to `main`, including merged pull requests. It pushes the image to GitHub Container Registry as `ghcr.io/rajeshgit13/awsproject`, tagged `latest` and the short git commit hash, for example `aec5f28` (use the hash tag to roll back). It authenticates with the built-in `GITHUB_TOKEN`, so no secret is needed. CI does not run again on `main`, so make its checks required before pull requests can merge.
 
-Before pushing, the workflow scans the built image with [Trivy](https://trivy.dev). Any `CRITICAL` vulnerability, including one with no fix available yet, fails the run and nothing is pushed, so `latest` stays on the last image that passed. The run log lists each affected package and, where there is one, the fixed version: update the dependency or the `node:24-slim` base image, then merge again.
+Before pushing, the workflow scans the built image with [Trivy](https://trivy.dev). Any `CRITICAL` vulnerability, including one with no fix available yet, fails the run and nothing is pushed, so `latest` stays on the last image that passed. The **Report vulnerabilities and how to fix them** step, and the summary table on the run page, list each vulnerability with its package, installed version, fixed version and suggested fix. Apply the fix and merge again. To accept a vulnerability that does not affect the app, add its ID to a `.trivyignore` file in the repository root, with a comment explaining why.
 
 A new package is private by default. To pull it on a server, create a classic GitHub personal access token with `read:packages`, then:
 
