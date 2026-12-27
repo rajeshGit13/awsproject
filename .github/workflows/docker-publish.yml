@@ -51,7 +51,12 @@ jobs:
           image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
           scanners: vuln
           severity: CRITICAL
+          format: json
+          output: trivy-report.json
           exit-code: "1"
+      - name: Report vulnerabilities and how to fix them
+        if: ${{ !cancelled() && hashFiles('trivy-report.json') != '' }}
+        run: node scripts/trivy-report.mjs trivy-report.json
       - name: Push the scanned image
         env:
           TAGS: ${{ steps.meta.outputs.tags }}
